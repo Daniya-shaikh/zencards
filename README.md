@@ -1,23 +1,25 @@
 # Zencards
 
-A landing page for Zencards, a shared task board for small teams (a mini Trello).
-It has a mobile layout and a desktop layout, a working sample board you can try,
-and a sign-up box.
+A shared task board for small teams (a mini Trello). Cards live in columns (To do, Doing, Done), and everything is stored in PostgreSQL so changes survive a restart.
+
+- `landing/` — the first landing page (plain HTML and CSS)
+- `server/` — Express + TypeScript API with a PostgreSQL database
+- `web/` — React + TypeScript website with the landing page and the working board
 
 ## How to run it
 
-1. Download or clone this repo.
-2. Open `landing/index.html` in any browser, or right-click it in VS Code and
-   choose "Open with Live Server".
+You need Node.js and PostgreSQL.
 
-No install or build step is needed. The Roboto font loads from Google Fonts,
-so an internet connection is needed for it to look right.
+1. **Database.** Create an empty PostgreSQL database called `zencards`.
+2. **API.** In `server/`, copy `.env.example` to `.env`, put your database password in it, then run `npm install` and `npm run dev`. It starts on http://localhost:3000 and creates the tables itself.
+3. **Website.** In a second terminal, in `web/`, run `npm install` and `npm run dev`. Open http://localhost:5173 and click "Open your real board".
+
+More detail is in `server/README.md` and `web/README.md`.
 
 ## Decisions I made
 
-- One self-contained HTML file, so the logo, phone image and styles travel together.
-- Google Material style: white background, Google blue, red, yellow and green,
-  Roboto text, and pill-shaped buttons.
-- Mobile first layout that switches to two columns on wider screens, with the
-  phone image scaled to its column so it never overflows the screen.
-- The sign-up box is a preview only, since there is no backend yet.
+- **Schema.** One `cards` table with constraints in the database itself (required title, allowed columns, length limits). See `server/db/schema.sql`.
+- **Validation in two places.** The API rejects bad input with a 400 and a list of problems, and the database has its own constraints as a second layer.
+- **Parameterized SQL.** Queries use `$1, $2` placeholders so input can not change a query.
+- **Dev proxy.** Vite forwards `/api` to the server, so no CORS setup is needed while developing.
+- **Not built yet.** Users, login, boards and real-time updates come in later tasks.
