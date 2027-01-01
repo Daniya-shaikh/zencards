@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, type ApiCard, type CardInput, type ColumnId } from '../api';
 import CardForm, { COLUMN_NAMES } from '../components/CardForm';
+import { useAuth } from '../auth';
 import logo from '../assets/zencards-logo.svg';
 
 const COLUMN_ORDER: ColumnId[] = ['todo', 'doing', 'done'];
@@ -22,6 +23,7 @@ const toInput = (c: ApiCard, changes: Partial<CardInput> = {}): CardInput => ({
 type Editing = 'new' | number | null;
 
 export default function BoardPage() {
+  const { user, setUser, logout } = useAuth();
   const [cards, setCards] = useState<ApiCard[]>([]);
   const [loading, setLoading] = useState(true);
   const [pageError, setPageError] = useState('');
@@ -29,17 +31,29 @@ export default function BoardPage() {
   const [problems, setProblems] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
 
+  // If the session has ended (401), go back to the login screen. Otherwise show the message.
+  const describe = useCallback(
+    (err: unknown): string => {
+      if (err instanceof ApiError && err.status === 401) {
+        setUser(null);
+        return 'Please log in again.';
+      }
+      return err instanceof ApiError ? err.message : 'Something went wrong.';
+    },
+    [setUser],
+  );
+
   const load = useCallback(async () => {
     setLoading(true);
     try {
       setCards(await api.list());
       setPageError('');
     } catch (err) {
-      setPageError(err instanceof ApiError ? err.message : 'Something went wrong.');
+      setPageError(describe(err));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [describe]);
 
   useEffect(() => {
     void load();
@@ -59,8 +73,8 @@ export default function BoardPage() {
       }
       setEditing(null);
     } catch (err) {
-      if (err instanceof ApiError) setProblems(err.details.length > 0 ? err.details : [err.message]);
-      else setProblems(['Something went wrong.']);
+      if (err instanceof ApiError && err.details.length > 0) setProblems(err.details);
+      else setProblems([describe(err)]);
     } finally {
       setBusy(false);
     }
@@ -73,7 +87,7 @@ export default function BoardPage() {
       setCards((all) => all.map((c) => (c.id === updated.id ? updated : c)));
       setPageError('');
     } catch (err) {
-      setPageError(err instanceof ApiError ? err.message : 'Something went wrong.');
+      setPageError(describe(err));
     }
   }
 
@@ -84,7 +98,7 @@ export default function BoardPage() {
       setCards((all) => all.filter((c) => c.id !== card.id));
       setPageError('');
     } catch (err) {
-      setPageError(err instanceof ApiError ? err.message : 'Something went wrong.');
+      setPageError(describe(err));
     }
   }
 
@@ -100,7 +114,20 @@ export default function BoardPage() {
           <img src={logo} alt="Zencards" />
         </a>
         <span />
-        <a className="btn ghost ripple login" href="#">Back to home</a>
+        <div className="bar-right">
+          <span className="who">{user?.name || user?.email}</span>
+          <a className="btn ghost ripple" href="#">Home</a>
+          <button
+            className="btn ripple"
+            onClick={() => {
+              void logout().then(() => {
+                window.location.hash = '#';
+              });
+            }}
+          >
+            Log out
+          </button>
+        </div>
       </header>
       <main className="boardpage">
         <div className="boardpage-head">

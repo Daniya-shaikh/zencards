@@ -23,21 +23,30 @@ It starts on http://localhost:3000. To run the compiled version, use `npm run bu
 
 | Method | Path | What it does | Success | Errors |
 | --- | --- | --- | --- | --- |
-| GET | `/cards` | List all cards | 200 | |
-| GET | `/cards/:id` | Get one card | 200 | 400 bad id, 404 not found |
-| POST | `/cards` | Create a card | 201 | 400 invalid body |
-| PUT | `/cards/:id` | Replace a card | 200 | 400 bad id or body, 404 not found |
-| DELETE | `/cards/:id` | Delete a card | 204 | 400 bad id, 404 not found |
+| POST | `/api/auth/register` | Create an account and log in | 201 | 400 invalid, 409 email taken |
+| POST | `/api/auth/login` | Log in | 200 | 400 invalid, 401 wrong email or password |
+| POST | `/api/auth/logout` | Log out | 204 | |
+| GET | `/api/auth/me` | Who is logged in (`user` is null if nobody) | 200 | |
+| GET | `/api/cards` | List **your** cards | 200 | 401 not logged in |
+| GET | `/api/cards/:id` | Get one of your cards | 200 | 400 bad id, 401, 404 not found |
+| POST | `/api/cards` | Create a card | 201 | 400 invalid, 401 |
+| PUT | `/api/cards/:id` | Replace a card | 200 | 400, 401, 404 |
+| DELETE | `/api/cards/:id` | Delete a card | 204 | 400, 401, 404 |
+
+All card routes need you to be logged in (the session cookie). Someone else's card answers 404, exactly like a card that does not exist.
 
 Every response is JSON. Errors look like `{ "error": "Card 99 not found." }`, and validation errors add a `details` list.
 
 ## Schema
 
-One table, `cards` (see `db/schema.sql`):
+Three tables (see `db/schema.sql`): `users` (email, name, Argon2 password hash), `sessions` (hashed session tokens with an expiry) and `cards`, described here. Deleting a user deletes their sessions and cards.
+
+The `cards` table:
 
 | Column | Type | Rules |
 | --- | --- | --- |
 | `id` | integer | primary key, handed out by the database |
+| `user_id` | integer | the owner, required, points to `users` |
 | `title` | varchar(200) | required, not empty or only spaces |
 | `description` | text | defaults to empty, at most 2000 characters |
 | `status` | text | `todo`, `doing` or `done` (sent as `column` in the API) |

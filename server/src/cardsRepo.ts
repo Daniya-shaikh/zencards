@@ -30,41 +30,42 @@ function toCard(row: CardRow): Card {
 
 // Every query uses $1, $2 ... placeholders, never string concatenation,
 // so user input can not change the meaning of the SQL.
+// Every query also filters on user_id, so a person can only ever reach their own cards.
 
-export async function listCards(): Promise<Card[]> {
-  const { rows } = await getPool().query<CardRow>('SELECT * FROM cards ORDER BY created_at, id');
+export async function listCards(userId: number): Promise<Card[]> {
+  const { rows } = await getPool().query<CardRow>('SELECT * FROM cards WHERE user_id = $1 ORDER BY created_at, id', [userId]);
   return rows.map(toCard);
 }
 
-export async function getCard(id: number): Promise<Card | undefined> {
-  const { rows } = await getPool().query<CardRow>('SELECT * FROM cards WHERE id = $1', [id]);
+export async function getCard(userId: number, id: number): Promise<Card | undefined> {
+  const { rows } = await getPool().query<CardRow>('SELECT * FROM cards WHERE id = $1 AND user_id = $2', [id, userId]);
   return rows[0] ? toCard(rows[0]) : undefined;
 }
 
-export async function createCard(input: CardInput): Promise<Card> {
+export async function createCard(userId: number, input: CardInput): Promise<Card> {
   const { rows } = await getPool().query<CardRow>(
-    `INSERT INTO cards (title, description, status, important, due_date)
-     VALUES ($1, $2, $3, $4, $5)
+    `INSERT INTO cards (user_id, title, description, status, important, due_date)
+     VALUES ($1, $2, $3, $4, $5, $6)
      RETURNING *`,
-    [input.title, input.description, input.column, input.important, input.dueDate],
+    [userId, input.title, input.description, input.column, input.important, input.dueDate],
   );
   return toCard(rows[0]);
 }
 
 // PUT replaces the whole card, so every field comes from the new input.
-export async function replaceCard(id: number, input: CardInput): Promise<Card | undefined> {
+export async function replaceCard(userId: number, id: number, input: CardInput): Promise<Card | undefined> {
   const { rows } = await getPool().query<CardRow>(
     `UPDATE cards
-        SET title = $2, description = $3, status = $4, important = $5, due_date = $6,
+        SET title = $3, description = $4, status = $5, important = $6, due_date = $7,
             updated_at = now()
-      WHERE id = $1
+      WHERE id = $1 AND user_id = $2
       RETURNING *`,
-    [id, input.title, input.description, input.column, input.important, input.dueDate],
+    [id, userId, input.title, input.description, input.column, input.important, input.dueDate],
   );
   return rows[0] ? toCard(rows[0]) : undefined;
 }
 
-export async function deleteCard(id: number): Promise<boolean> {
-  const result = await getPool().query('DELETE FROM cards WHERE id = $1', [id]);
+export async function deleteCard(userId: number, id: number): Promise<boolean> {
+  const result = await getPool().query('DELETE FROM cards WHERE id = $1 AND user_id = $2', [id, userId]);
   return (result.rowCount ?? 0) > 0;
 }

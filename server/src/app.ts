@@ -1,18 +1,55 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import cookieParser from 'cookie-parser';
 import express, { type NextFunction, type Request, type Response } from 'express';
+import helmet from 'helmet';
+import authRouter from './routes/auth';
 import cardsRouter from './routes/cards';
 
-export function createApp() {
+export function createApp(options: { limitAttempts?: boolean } = {}) {
   const app = express();
   app.disable('x-powered-by');
+  // On a host like Render the app sits behind a proxy, so trust it to tell us the real address.
+  if (process.env.NODE_ENV === 'production') app.set('trust proxy', 1);
+
+  // Security headers. The site only loads its own files, plus Google Fonts.
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          scriptSrc: ["'self'"],
+          styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+          fontSrc: ["'self'", 'https://fonts.gstatic.com'],
+          imgSrc: ["'self'", 'data:'],
+          connectSrc: ["'self'"],
+          objectSrc: ["'none'"],
+          frameAncestors: ["'none'"],
+          upgradeInsecureRequests: null,
+        },
+      },
+    }),
+  );
   app.use(express.json({ limit: '100kb' }));
+  app.use(cookieParser());
 
-  app.get('/', (_req, res) => {
-    res.json({ name: 'Zencards API', message: 'Hello from Zencards', cards: '/cards' });
+  // The API
+  const api = express.Router();
+  api.get('/', (_req, res) => {
+    res.json({ name: 'Zencards API', message: 'Hello from Zencards' });
   });
+  api.use('/auth', authRouter(options.limitAttempts !== false));
+  api.use('/cards', cardsRouter);
+  api.use((req: Request, res: Response) => {
+    res.status(404).json({ error: `Route not found: ${req.method} ${req.path}` });
+  });
+  app.use('/api', api);
 
-  app.use('/cards', cardsRouter);
+  // The website. After "npm run build" in web/, the server hands out those files,
+  // so the site and the API live at one address.
+  const webDist = join(__dirname, '..', '..', 'web', 'dist');
+  if (existsSync(join(webDist, 'index.html'))) app.use(express.static(webDist));
 
-  // Anything that did not match a route
   app.use((req: Request, res: Response) => {
     res.status(404).json({ error: `Route not found: ${req.method} ${req.path}` });
   });

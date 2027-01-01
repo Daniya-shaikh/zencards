@@ -16,3 +16,10 @@ export interface Card extends CardInput {
   createdAt: string;
   updatedAt: string;
 }
+
+// The logged-in person, as the API shows them. The password hash never leaves the server.
+export interface AuthUser {
+  id: number;
+  email: string;
+  name: string;
+}

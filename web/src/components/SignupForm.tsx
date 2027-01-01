@@ -11,11 +11,12 @@ export default function SignupForm() {
     e.preventDefault();
     const valid = EMAIL_PATTERN.test(email.trim());
     setHasError(!valid);
-    setNote(
-      valid
-        ? 'Thanks! Sign-up isn’t connected yet, this page is a preview.'
-        : 'Please enter a valid email address.',
-    );
+    if (valid) {
+      // Continue on the sign-up page, with the email already filled in.
+      window.location.hash = `#/register?email=${encodeURIComponent(email.trim())}`;
+    } else {
+      setNote('Please enter a valid email address.');
+    }
   }
 
   return (

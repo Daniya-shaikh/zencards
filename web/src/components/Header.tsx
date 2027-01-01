@@ -1,6 +1,8 @@
 import logo from '../assets/zencards-logo.svg';
+import { useAuth } from '../auth';
 
 export default function Header() {
+  const { user, loading } = useAuth();
   return (
     <header className="bar">
       <a className="logo" href="#" aria-label="Zencards home">
@@ -11,7 +13,13 @@ export default function Header() {
         <a className="ripple" href="#insights">Solutions</a>
         <a className="ripple" href="#guide">Guide</a>
       </nav>
-      <a className="btn ripple login" href="#">Log in</a>
+      {loading ? (
+        <span />
+      ) : user ? (
+        <a className="btn ripple login" href="#/board">Open board</a>
+      ) : (
+        <a className="btn ripple login" href="#/login">Log in</a>
+      )}
     </header>
   );
 }

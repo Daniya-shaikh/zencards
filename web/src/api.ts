@@ -1,4 +1,5 @@
 // Everything the website says to the Express server goes through this file.
+// The login session is a cookie that the browser sends by itself, so no token is handled here.
 
 export type ColumnId = 'todo' | 'doing' | 'done';
 
@@ -8,6 +9,12 @@ export interface CardInput {
   column: ColumnId;
   important: boolean;
   dueDate: string | null; // "2026-12-24" or null
+}
+
+export interface AuthUser {
+  id: number;
+  email: string;
+  name: string;
 }
 
 export interface ApiCard extends CardInput {
@@ -43,6 +50,13 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
+  me: async () => (await request<{ user: AuthUser | null }>('/auth/me')).user,
+  register: async (email: string, name: string, password: string) =>
+    (await request<{ user: AuthUser }>('/auth/register', { method: 'POST', body: JSON.stringify({ email, name, password }) })).user,
+  login: async (email: string, password: string) =>
+    (await request<{ user: AuthUser }>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) })).user,
+  logout: () => request<void>('/auth/logout', { method: 'POST' }),
+
   list: () => request<ApiCard[]>('/cards'),
   create: (input: CardInput) => request<ApiCard>('/cards', { method: 'POST', body: JSON.stringify(input) }),
   update: (id: number, input: CardInput) =>

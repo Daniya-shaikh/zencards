@@ -1,8 +1,14 @@
 import { Router, type Request, type Response } from 'express';
 import { createCard, deleteCard, getCard, listCards, replaceCard } from '../cardsRepo';
+import { requireUser } from '../middleware/requireUser';
 import { parseCardInput } from '../validation';
 
 const router = Router();
+
+// Every route below needs a logged-in user, and only touches that user's cards.
+router.use(requireUser);
+
+const me = (req: Request) => req.user!.id;
 
 // Express 5 passes errors from async handlers to the error handler for us.
 
@@ -21,15 +27,15 @@ function notFound(res: Response, id: number) {
 }
 
 // GET /cards: list every card
-router.get('/', async (_req: Request, res: Response) => {
-  res.status(200).json(await listCards());
+router.get('/', async (req: Request, res: Response) => {
+  res.status(200).json(await listCards(me(req)));
 });
 
 // GET /cards/:id: one card, or 404
 router.get('/:id', async (req: Request, res: Response) => {
   const id = parseId(req.params.id);
   if (id === null) return badId(res);
-  const card = await getCard(id);
+  const card = await getCard(me(req), id);
   return card ? res.status(200).json(card) : notFound(res, id);
 });
 
@@ -37,7 +43,7 @@ router.get('/:id', async (req: Request, res: Response) => {
 router.post('/', async (req: Request, res: Response) => {
   const parsed = parseCardInput(req.body);
   if (!parsed.ok) return res.status(400).json({ error: 'Invalid card.', details: parsed.errors });
-  const card = await createCard(parsed.value);
+  const card = await createCard(me(req), parsed.value);
   return res.status(201).location(`/cards/${card.id}`).json(card);
 });
 
@@ -47,7 +53,7 @@ router.put('/:id', async (req: Request, res: Response) => {
   if (id === null) return badId(res);
   const parsed = parseCardInput(req.body);
   if (!parsed.ok) return res.status(400).json({ error: 'Invalid card.', details: parsed.errors });
-  const card = await replaceCard(id, parsed.value);
+  const card = await replaceCard(me(req), id, parsed.value);
   return card ? res.status(200).json(card) : notFound(res, id);
 });
 
@@ -55,7 +61,7 @@ router.put('/:id', async (req: Request, res: Response) => {
 router.delete('/:id', async (req: Request, res: Response) => {
   const id = parseId(req.params.id);
   if (id === null) return badId(res);
-  return (await deleteCard(id)) ? res.status(204).end() : notFound(res, id);
+  return (await deleteCard(me(req), id)) ? res.status(204).end() : notFound(res, id);
 });
 
 export default router;
